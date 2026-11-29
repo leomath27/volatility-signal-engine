@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from src import config
 from src.config import SYMBOL
-from src.models.inference import predict_latest
+from src.models.inference import model_age_days, predict_latest
 from src.models.train_xgb import DEFAULT_HORIZONS
 from src.signals.generator import generate_signal
 
@@ -58,6 +58,9 @@ def _build_signal(symbol: str, horizon_days: int) -> dict:
         },
         "signal": decision.to_dict(),
         "model": pred["model"],
+        "warnings": (["Model is stale: retrain before relying on this forecast "
+                      f"(age {pred['model']['age_days']} days > {config.STALE_MODEL_DAYS:g})."]
+                     if pred["model"]["stale"] else []),
         "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
     }
 
@@ -73,8 +76,11 @@ def models() -> dict:
     out = []
     for meta_path in sorted(config.MODELS_DIR.glob("*/h*/metadata.json")):
         m = json.loads(meta_path.read_text())
-        out.append({k: m.get(k) for k in ("symbol", "horizon_days", "trained_at", "last_training_date",
-                                          "data_source", "metrics")})
+        entry = {k: m.get(k) for k in ("symbol", "horizon_days", "trained_at", "last_training_date",
+                                       "data_source", "metrics")}
+        entry["age_days"] = model_age_days(m.get("trained_at"))
+        entry["stale"] = (entry["age_days"] or 0.0) > config.STALE_MODEL_DAYS
+        out.append(entry)
     return {"models": out}
 
 
