@@ -43,6 +43,12 @@ Train a symbol before requesting it (the API returns 404 with a hint otherwise).
 | Tracking | MLflow (SQLite under `artifacts/`) | Params, per-fold metrics, baselines, model, feature importance per symbol/horizon |
 | Serving | `src/api/main.py` | Cached model loading (auto-reloads after retraining), fresh data per request, input validation, latency reporting |
 
+## Stale-model guard
+
+Every signal and `/models` entry reports `age_days` and a `stale` flag. A model older than 30 days
+(`VOL_STALE_MODEL_DAYS` to change it) adds a warning to `/signal` responses, so a forecast from an
+out-of-date model is never silently served.
+
 ## Design decisions worth knowing
 
 - **Ratio target.** Trees cannot extrapolate. A model on raw vol levels is stuck at its training maximum when a volatility spike

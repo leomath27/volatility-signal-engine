@@ -21,6 +21,8 @@ DATA_SOURCE = os.environ.get("VOL_DATA_SOURCE", "yfinance")
 
 # Inference refetches market data when the cache is older than this
 LIVE_MAX_AGE_HOURS = 0.25
+# A model older than this is flagged stale in API responses (retrain, or forecasts may have drifted).
+STALE_MODEL_DAYS = float(os.environ.get("VOL_STALE_MODEL_DAYS", 30))
 
 MLFLOW_EXPERIMENT = "volatility_forecasting"
 

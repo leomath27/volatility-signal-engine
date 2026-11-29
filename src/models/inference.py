@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import joblib
 import pandas as pd
+from datetime import datetime, timezone
 
 from src import config
 from src.features.engineer import latest_feature_row
@@ -34,6 +35,16 @@ def load_bundle(symbol: str, horizon_days: int) -> dict:
     return _load(symbol, horizon_days, meta_path.stat().st_mtime)
 
 
+def model_age_days(trained_at: str | None, now: datetime | None = None) -> float | None:
+    """Age of a model in days from its ISO `trained_at` stamp (None if unknown)."""
+    if not trained_at:
+        return None
+    ts = datetime.fromisoformat(trained_at)
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return round(((now or datetime.now(timezone.utc)) - ts).total_seconds() / 86400.0, 2)
+
+
 def predict_latest(symbol: str, horizon_days: int) -> dict:
     """Forecast vol over the next ``horizon_days`` sessions from the MOST RECENT completed bar."""
     bundle = load_bundle(symbol=symbol, horizon_days=horizon_days)
@@ -52,6 +63,8 @@ def predict_latest(symbol: str, horizon_days: int) -> dict:
         "last_close": float(row["close"]),
         "model": {
             "trained_at": meta.get("trained_at"),
+            "age_days": model_age_days(meta.get("trained_at")),
+            "stale": (model_age_days(meta.get("trained_at")) or 0.0) > config.STALE_MODEL_DAYS,
             "data_source": meta.get("data_source"),
             "oos_qlike_gain_vs_naive_pct": meta["metrics"].get("qlike_gain_vs_naive_pct"),
         },
